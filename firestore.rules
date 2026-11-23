@@ -1,0 +1,543 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'snehith.agentesports@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'college', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'college', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == uid && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.college is string && data.college.size() >= 2 && data.college.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSiteConfig(data) {
+      return data.keys().hasAll([
+          'heroTitle', 'heroSubtitle', 'slot1Title', 'slot1Delivery',
+          'slot2Title', 'slot2Delivery', 'managerRuleLabel',
+          'requiredDwellSeconds', 'rewardAmountInr', 'rewardCap',
+          'rewardSponsorText', 'votingOpenAt', 'votingCloseAt', 'votingStatus', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'heroTitle', 'heroSubtitle', 'slot1Title', 'slot1Delivery',
+          'slot2Title', 'slot2Delivery', 'managerRuleLabel',
+          'requiredDwellSeconds', 'rewardAmountInr', 'rewardCap',
+          'rewardSponsorText', 'votingOpenAt', 'votingCloseAt', 'votingStatus', 'updatedAt'
+        ])
+        && data.heroTitle is string && data.heroTitle.size() >= 5 && data.heroTitle.size() <= 140
+        && data.heroSubtitle is string && data.heroSubtitle.size() >= 10 && data.heroSubtitle.size() <= 400
+        && data.slot1Title is string && data.slot1Title.size() >= 3 && data.slot1Title.size() <= 120
+        && data.slot1Delivery is string && data.slot1Delivery.size() >= 3 && data.slot1Delivery.size() <= 120
+        && data.slot2Title is string && data.slot2Title.size() >= 3 && data.slot2Title.size() <= 120
+        && data.slot2Delivery is string && data.slot2Delivery.size() >= 3 && data.slot2Delivery.size() <= 120
+        && data.managerRuleLabel is string && data.managerRuleLabel.size() >= 3 && data.managerRuleLabel.size() <= 160
+        && data.requiredDwellSeconds is int && data.requiredDwellSeconds >= 5 && data.requiredDwellSeconds <= 8
+        && data.rewardAmountInr is int && data.rewardAmountInr >= 1 && data.rewardAmountInr <= 500
+        && data.rewardCap is int && data.rewardCap >= 1 && data.rewardCap <= 1000
+        && data.rewardSponsorText is string && data.rewardSponsorText.size() >= 3 && data.rewardSponsorText.size() <= 160
+        && data.votingOpenAt is string && data.votingOpenAt.size() >= 10 && data.votingOpenAt.size() <= 40
+        && data.votingCloseAt is string && data.votingCloseAt.size() >= 10 && data.votingCloseAt.size() <= 40
+        && data.votingStatus in ['auto', 'started', 'stopped']
+        && data.updatedAt is timestamp;
+    }
+
+    function isVotingNotStopped() {
+      return !exists(/databases/$(database)/documents/site_config/main)
+        || !('votingStatus' in get(/databases/$(database)/documents/site_config/main).data)
+        || get(/databases/$(database)/documents/site_config/main).data.votingStatus != 'stopped';
+    }
+
+    function isValidPhase1Summary(data) {
+      return data.keys().hasAll(['totalResponses', 'campusDemandPct', 'lateNightNeedPct', 'affordabilityConcernPct', 'lastArchivedAt'])
+        && data.keys().hasOnly(['totalResponses', 'campusDemandPct', 'lateNightNeedPct', 'affordabilityConcernPct', 'lastArchivedAt'])
+        && data.totalResponses is int && data.totalResponses >= 0
+        && data.campusDemandPct is number && data.campusDemandPct >= 0 && data.campusDemandPct <= 100
+        && data.lateNightNeedPct is number && data.lateNightNeedPct >= 0 && data.lateNightNeedPct <= 100
+        && data.affordabilityConcernPct is number && data.affordabilityConcernPct >= 0 && data.affordabilityConcernPct <= 100
+        && data.lastArchivedAt is timestamp;
+    }
+
+    function isValidPhase1Vote(data) {
+      return data.keys().hasAll(['responseId', 'college', 'primaryPainPoint', 'wantsCampusConnect', 'submittedAt'])
+        && data.keys().hasOnly(['responseId', 'college', 'primaryPainPoint', 'wantsCampusConnect', 'submittedAt'])
+        && isValidId(data.responseId)
+        && data.college is string && data.college.size() >= 2 && data.college.size() <= 120
+        && data.primaryPainPoint is string && data.primaryPainPoint.size() >= 1 && data.primaryPainPoint.size() <= 120
+        && data.wantsCampusConnect is bool
+        && data.submittedAt is timestamp;
+    }
+
+    function isValidPhase2Vote(data, uid) {
+      return data.keys().hasAll([
+          'studentUid', 'deviceId', 'studentName', 'college', 'projectLiked',
+          'q1WouldUse', 'q2TopFeature', 'q3OrderingMethod',
+          'q4MealCombos', 'q5RecommendScore', 'termsAccepted', 'submittedAt'
+        ])
+        && data.keys().hasOnly([
+          'studentUid', 'deviceId', 'studentName', 'college', 'projectLiked',
+          'q1WouldUse', 'q2TopFeature', 'q3OrderingMethod',
+          'q4MealCombos', 'q5RecommendScore', 'termsAccepted', 'latitude', 'longitude', 'feedbackNote', 'submittedAt'
+        ])
+        && data.studentUid is string && data.studentUid == uid && isValidId(data.studentUid)
+        && data.deviceId is string && isValidId(data.deviceId)
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 100
+        && data.college is string && data.college.size() >= 2 && data.college.size() <= 120
+        && data.projectLiked in ['Yes, I like it', "It's okay", 'No']
+        && data.q1WouldUse in ['Yes, definitely', 'Probably yes', 'Not sure', 'No']
+        && data.q2TopFeature in [
+          'Campus Food Ordering',
+          'Student Exclusive Deals',
+          'Group Ordering',
+          'Campus Pickup',
+          'Order Tracking'
+        ]
+        && data.q3OrderingMethod in ['Campus Delivery', 'Campus Pickup', 'Both']
+        && data.q4MealCombos in ['Yes, very much', 'Somewhat', 'No']
+        && data.q5RecommendScore is int && data.q5RecommendScore >= 1 && data.q5RecommendScore <= 5
+        && data.termsAccepted is bool && data.termsAccepted == true
+        && (!('latitude' in data) || data.latitude is number)
+        && (!('longitude' in data) || data.longitude is number)
+        && (!('feedbackNote' in data) || (data.feedbackNote is string && data.feedbackNote.size() <= 400))
+        && data.submittedAt is timestamp;
+    }
+
+    function isValidStudentFeedback(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'studentName', 'college', 'email',
+          'ideaStance', 'message', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'studentName', 'college', 'email',
+          'ideaStance', 'message', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == uid && isValidId(data.uid)
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 100
+        && data.college is string && data.college.size() >= 2 && data.college.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.ideaStance in ['I Agree with This Idea', 'I Do Not Agree with This Idea']
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDeviceVote(data, deviceId) {
+      return data.keys().hasAll(['deviceId', 'voterUid', 'votedAt'])
+        && data.keys().hasOnly(['deviceId', 'voterUid', 'votedAt'])
+        && data.deviceId is string && data.deviceId == deviceId && isValidId(data.deviceId)
+        && data.voterUid is string && isValidId(data.voterUid)
+        && data.votedAt is timestamp;
+    }
+
+    function isValidRewardClaim(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'claimNumber', 'claimantName', 'payoutMethod',
+          'bankingName', 'emailId', 'college', 'rewardAmount',
+          'paymentStatus', 'mailSent', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'claimNumber', 'claimantName', 'payoutMethod',
+          'upiId', 'qrImageData', 'bankingName', 'emailId',
+          'college', 'rewardAmount', 'paymentStatus', 'transactionRef',
+          'mailSent', 'mailSentAt', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == uid && isValidId(data.uid)
+        && data.claimNumber is int && data.claimNumber >= 1 && data.claimNumber <= 1000
+        && data.claimantName is string && data.claimantName.size() >= 1 && data.claimantName.size() <= 100
+        && data.payoutMethod in ['UPI ID', 'UPI QR']
+        && (!('upiId' in data) || (data.upiId is string && data.upiId.size() <= 120))
+        && (!('qrImageData' in data) || (data.qrImageData is string && data.qrImageData.size() <= 700000))
+        && (
+          (data.payoutMethod == 'UPI ID' && 'upiId' in data && data.upiId.size() >= 3) ||
+          (data.payoutMethod == 'UPI QR' && 'qrImageData' in data && data.qrImageData.size() >= 20)
+        )
+        && data.bankingName is string && data.bankingName.size() >= 1 && data.bankingName.size() <= 120
+        && data.emailId is string && data.emailId.size() >= 3 && data.emailId.size() <= 200
+        && data.college is string && data.college.size() >= 2 && data.college.size() <= 120
+        && data.rewardAmount is int && data.rewardAmount >= 1 && data.rewardAmount <= 500
+        && data.paymentStatus in ['Pending', 'Processing', 'Paid', 'Issue']
+        && (!('transactionRef' in data) || (data.transactionRef is string && data.transactionRef.size() <= 100))
+        && data.mailSent is bool
+        && (!('mailSentAt' in data) || data.mailSentAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRewardCounter(data) {
+      return data.keys().hasAll(['claimedCount', 'maxClaims', 'rewardAmountInr', 'updatedAt'])
+        && data.keys().hasOnly(['claimedCount', 'maxClaims', 'rewardAmountInr', 'updatedAt'])
+        && data.claimedCount is int && data.claimedCount >= 0 && data.claimedCount <= 1000
+        && data.maxClaims is int && data.maxClaims >= 1 && data.maxClaims <= 1000
+        && data.rewardAmountInr is int && data.rewardAmountInr >= 1 && data.rewardAmountInr <= 500
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGroupOrder(data, groupId) {
+      return data.keys().hasAll([
+          'groupId', 'hostUid', 'hostName', 'college',
+          'restaurantId', 'restaurantName', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'groupId', 'hostUid', 'hostName', 'college',
+          'restaurantId', 'restaurantName', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.groupId is string && data.groupId == groupId && isValidId(data.groupId)
+        && data.hostUid is string && isValidId(data.hostUid)
+        && data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 100
+        && data.college is string && data.college.size() >= 2 && data.college.size() <= 120
+        && data.restaurantId is string && isValidId(data.restaurantId)
+        && data.restaurantName is string && data.restaurantName.size() >= 1 && data.restaurantName.size() <= 120
+        && data.status in ['open', 'placed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGroupOrderItem(data, itemId) {
+      return data.keys().hasAll([
+          'itemId', 'addedByUid', 'memberName', 'menuItemId',
+          'itemName', 'unitPrice', 'quantity', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'itemId', 'addedByUid', 'memberName', 'menuItemId',
+          'itemName', 'unitPrice', 'quantity', 'createdAt'
+        ])
+        && data.itemId is string && data.itemId == itemId && isValidId(data.itemId)
+        && data.addedByUid is string && isValidId(data.addedByUid)
+        && data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 80
+        && data.menuItemId is string && data.menuItemId.size() >= 1 && data.menuItemId.size() <= 64
+        && data.itemName is string && data.itemName.size() >= 1 && data.itemName.size() <= 120
+        && data.unitPrice is number && data.unitPrice > 0 && data.unitPrice <= 10000
+        && data.quantity is int && data.quantity >= 1 && data.quantity <= 25
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDemoOrder(data, orderId) {
+      return data.keys().hasAll([
+          'orderId', 'studentUid', 'restaurantName', 'fulfillmentMode',
+          'totalAmount', 'stageIndex', 'itemCount', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'orderId', 'studentUid', 'restaurantName', 'fulfillmentMode',
+          'totalAmount', 'stageIndex', 'itemCount', 'createdAt'
+        ])
+        && data.orderId is string && data.orderId == orderId && isValidId(data.orderId)
+        && data.studentUid is string && isValidId(data.studentUid)
+        && data.restaurantName is string && data.restaurantName.size() >= 1 && data.restaurantName.size() <= 120
+        && data.fulfillmentMode in ['Campus Pickup', 'Campus Delivery']
+        && data.totalAmount is number && data.totalAmount > 0 && data.totalAmount <= 50000
+        && data.stageIndex is int && data.stageIndex >= 0 && data.stageIndex <= 4
+        && data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 100
+        && data.createdAt is timestamp;
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid)
+        && isVerifiedUser()
+        && isOwner(uid)
+        && isValidUserProfile(incoming(), uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid)
+        && isVerifiedUser()
+        && (isOwner(uid) || isAdmin())
+        && isValidUserProfile(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'college', 'updatedAt']);
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    match /site_config/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if isAdmin();
+      allow create: if isValidId(docId)
+        && isAdmin()
+        && isValidSiteConfig(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(docId)
+        && isAdmin()
+        && isValidSiteConfig(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /phase1_summary/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if isAdmin();
+      allow create: if isValidId(docId) && isAdmin() && isValidPhase1Summary(incoming()) && incoming().lastArchivedAt == request.time;
+      allow update: if isValidId(docId) && isAdmin() && isValidPhase1Summary(incoming()) && incoming().lastArchivedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /phase1_votes/{voteId} {
+      allow get: if isValidId(voteId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(voteId) && isAdmin() && isValidPhase1Vote(incoming());
+      allow update, delete: if false;
+    }
+
+    match /phase2_votes/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid)
+        && isVerifiedUser()
+        && isOwner(uid)
+        && isVotingNotStopped()
+        && isValidPhase2Vote(incoming(), uid)
+        && !exists(/databases/$(database)/documents/phase2_votes/$(uid))
+        && !exists(/databases/$(database)/documents/device_votes/$(incoming().deviceId))
+        && existsAfter(/databases/$(database)/documents/device_votes/$(incoming().deviceId))
+        && incoming().submittedAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    match /device_votes/{deviceId} {
+      allow get: if isValidId(deviceId) && isVerifiedUser();
+      allow list: if isAdmin();
+      allow create: if isValidId(deviceId)
+        && isVerifiedUser()
+        && isValidDeviceVote(incoming(), deviceId)
+        && incoming().voterUid == request.auth.uid
+        && incoming().votedAt == request.time
+        && !exists(/databases/$(database)/documents/device_votes/$(deviceId))
+        && existsAfter(/databases/$(database)/documents/phase2_votes/$(request.auth.uid));
+      allow update: if false;
+      allow delete: if isValidId(deviceId) && isAdmin();
+    }
+
+    match /student_feedback/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid)
+        && isVerifiedUser()
+        && isOwner(uid)
+        && exists(/databases/$(database)/documents/phase2_votes/$(uid))
+        && isValidStudentFeedback(incoming(), uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid)
+        && isVerifiedUser()
+        && isOwner(uid)
+        && isValidStudentFeedback(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['message', 'updatedAt']);
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    match /reward_meta/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if isAdmin();
+      allow create: if isValidId(docId)
+        && docId == 'counter'
+        && isVerifiedUser()
+        && isValidRewardCounter(incoming())
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            !exists(/databases/$(database)/documents/reward_meta/counter)
+            && incoming().claimedCount == 1
+            && (
+              (
+                exists(/databases/$(database)/documents/site_config/main)
+                && incoming().maxClaims == get(/databases/$(database)/documents/site_config/main).data.rewardCap
+                && incoming().rewardAmountInr == get(/databases/$(database)/documents/site_config/main).data.rewardAmountInr
+              ) || (
+                !exists(/databases/$(database)/documents/site_config/main)
+                && incoming().maxClaims == 100
+                && incoming().rewardAmountInr == 10
+              )
+            )
+            && existsAfter(/databases/$(database)/documents/reward_claims/$(request.auth.uid))
+          )
+        );
+      allow update: if isValidId(docId)
+        && docId == 'counter'
+        && isVerifiedUser()
+        && isValidRewardCounter(incoming())
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            incoming().claimedCount == existing().claimedCount + 1
+            && incoming().claimedCount <= existing().maxClaims
+            && incoming().maxClaims == existing().maxClaims
+            && incoming().rewardAmountInr == existing().rewardAmountInr
+            && existsAfter(/databases/$(database)/documents/reward_claims/$(request.auth.uid))
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /reward_claims/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid)
+        && isVerifiedUser()
+        && isOwner(uid)
+        && !exists(/databases/$(database)/documents/reward_claims/$(uid))
+        && exists(/databases/$(database)/documents/phase2_votes/$(uid))
+        && isValidRewardClaim(incoming(), uid)
+        && incoming().paymentStatus == 'Pending'
+        && incoming().rewardAmount == getAfter(/databases/$(database)/documents/reward_meta/counter).data.rewardAmountInr
+        && incoming().mailSent == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && getAfter(/databases/$(database)/documents/reward_meta/counter).data.claimedCount <= getAfter(/databases/$(database)/documents/reward_meta/counter).data.maxClaims
+        && getAfter(/databases/$(database)/documents/reward_meta/counter).data.claimedCount == incoming().claimNumber;
+      allow update: if isValidId(uid)
+        && isAdmin()
+        && isValidRewardClaim(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().claimNumber == existing().claimNumber
+        && incoming().rewardAmount == existing().rewardAmount
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'paymentStatus', 'transactionRef', 'mailSent', 'mailSentAt', 'updatedAt'
+        ]);
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    match /group_orders/{groupId} {
+      allow get: if isValidId(groupId) && isSignedIn();
+      allow list: if isSignedIn() && (existing().hostUid == request.auth.uid || isAdmin());
+      allow create: if isValidId(groupId)
+        && isVerifiedUser()
+        && isValidGroupOrder(incoming(), groupId)
+        && incoming().hostUid == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(groupId)
+        && isVerifiedUser()
+        && isValidGroupOrder(incoming(), groupId)
+        && incoming().groupId == existing().groupId
+        && incoming().hostUid == existing().hostUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().hostUid == request.auth.uid
+            && existing().status == 'open'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(groupId) && isAdmin();
+
+      match /items/{itemId} {
+        allow get: if isValidId(groupId) && isValidId(itemId) && isSignedIn();
+        allow list: if isValidId(groupId) && isSignedIn();
+        allow create: if isValidId(groupId)
+          && isValidId(itemId)
+          && isVerifiedUser()
+          && isValidGroupOrderItem(incoming(), itemId)
+          && incoming().addedByUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/group_orders/$(groupId))
+          && get(/databases/$(database)/documents/group_orders/$(groupId)).data.status == 'open';
+        allow update: if isValidId(groupId)
+          && isValidId(itemId)
+          && isVerifiedUser()
+          && isValidGroupOrderItem(incoming(), itemId)
+          && incoming().itemId == existing().itemId
+          && incoming().addedByUid == existing().addedByUid
+          && incoming().createdAt == existing().createdAt
+          && exists(/databases/$(database)/documents/group_orders/$(groupId))
+          && get(/databases/$(database)/documents/group_orders/$(groupId)).data.status == 'open'
+          && (
+            isAdmin() ||
+            (
+              existing().addedByUid == request.auth.uid
+              && incoming().diff(existing()).affectedKeys().hasOnly(['quantity'])
+            )
+          );
+        allow delete: if isValidId(groupId)
+          && isValidId(itemId)
+          && isVerifiedUser()
+          && (
+            isAdmin() ||
+            (
+              exists(/databases/$(database)/documents/group_orders/$(groupId))
+              && get(/databases/$(database)/documents/group_orders/$(groupId)).data.status == 'open'
+              && existing().addedByUid == request.auth.uid
+            )
+          );
+      }
+    }
+
+    match /demo_orders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && (existing().studentUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().studentUid == request.auth.uid || isAdmin());
+      allow create: if isValidId(orderId)
+        && isVerifiedUser()
+        && isValidDemoOrder(incoming(), orderId)
+        && incoming().studentUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(orderId)
+        && isVerifiedUser()
+        && isValidDemoOrder(incoming(), orderId)
+        && incoming().orderId == existing().orderId
+        && incoming().studentUid == existing().studentUid
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (
+            existing().studentUid == request.auth.uid
+            && existing().stageIndex < 4
+            && incoming().stageIndex >= existing().stageIndex
+            && incoming().diff(existing()).affectedKeys().hasOnly(['stageIndex'])
+          )
+        );
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+  }
+}

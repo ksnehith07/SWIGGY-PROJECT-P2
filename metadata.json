@@ -1,0 +1,6 @@
+{
+  "name": "Swiggy Campus Connect — Campus Ordering System",
+  "description": "Swiggy Campus Connect Phase 2 platform featuring the Campus Ordering System, restaurant discovery, group ordering, order tracking, interactive 3D showcase, verified student voting, and admin analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

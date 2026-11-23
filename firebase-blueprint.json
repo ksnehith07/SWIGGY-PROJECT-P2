@@ -1,0 +1,261 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated student or admin profile stored privately per user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "college": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "college", "createdAt", "updatedAt"]
+    },
+    "SiteConfig": {
+      "title": "SiteConfig",
+      "description": "Admin-editable configuration controlling public user pages, slot schedules, dwell rule, and reward banner.",
+      "type": "object",
+      "properties": {
+        "heroTitle": { "type": "string", "minLength": 5, "maxLength": 140 },
+        "heroSubtitle": { "type": "string", "minLength": 10, "maxLength": 400 },
+        "slot1Title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "slot1Delivery": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "slot2Title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "slot2Delivery": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "managerRuleLabel": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "requiredDwellSeconds": { "type": "integer" },
+        "rewardAmountInr": { "type": "integer" },
+        "rewardCap": { "type": "integer" },
+        "rewardSponsorText": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "votingOpenAt": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "votingCloseAt": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "votingStatus": { "type": "string", "enum": ["auto", "started", "stopped"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "heroTitle",
+        "heroSubtitle",
+        "slot1Title",
+        "slot1Delivery",
+        "slot2Title",
+        "slot2Delivery",
+        "managerRuleLabel",
+        "requiredDwellSeconds",
+        "rewardAmountInr",
+        "rewardCap",
+        "rewardSponsorText",
+        "votingOpenAt",
+        "votingCloseAt",
+        "votingStatus",
+        "updatedAt"
+      ]
+    },
+    "Phase1Summary": {
+      "title": "Phase1Summary",
+      "description": "Preserved aggregate summary of the 126 Phase 1 student responses collected prior to Phase 2.",
+      "type": "object",
+      "properties": {
+        "totalResponses": { "type": "integer" },
+        "campusDemandPct": { "type": "number" },
+        "lateNightNeedPct": { "type": "number" },
+        "affordabilityConcernPct": { "type": "number" },
+        "lastArchivedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["totalResponses", "campusDemandPct", "lateNightNeedPct", "affordabilityConcernPct", "lastArchivedAt"]
+    },
+    "Phase1Vote": {
+      "title": "Phase1Vote",
+      "description": "Individual archived Phase 1 student voting response (strictly isolated from Phase 2).",
+      "type": "object",
+      "properties": {
+        "responseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "college": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "primaryPainPoint": { "type": "string", "maxLength": 120 },
+        "wantsCampusConnect": { "type": "boolean" },
+        "submittedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["responseId", "college", "primaryPainPoint", "wantsCampusConnect", "submittedAt"]
+    },
+    "Phase2Vote": {
+      "title": "Phase2Vote",
+      "description": "Verified Phase 2 student evaluation response for the Campus Ordering System (one per verified student UID and one per device).",
+      "type": "object",
+      "properties": {
+        "studentUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "college": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "projectLiked": { "type": "string", "enum": ["Yes, I like it", "It's okay", "No"] },
+        "q1WouldUse": { "type": "string", "enum": ["Yes, definitely", "Probably yes", "Not sure", "No"] },
+        "q2TopFeature": {
+          "type": "string",
+          "enum": ["Campus Food Ordering", "Student Exclusive Deals", "Group Ordering", "Campus Pickup", "Order Tracking"]
+        },
+        "q3OrderingMethod": { "type": "string", "enum": ["Campus Delivery", "Campus Pickup", "Both"] },
+        "q4MealCombos": { "type": "string", "enum": ["Yes, very much", "Somewhat", "No"] },
+        "q5RecommendScore": { "type": "integer" },
+        "termsAccepted": { "type": "boolean" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "feedbackNote": { "type": "string", "maxLength": 400 },
+        "submittedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "studentUid",
+        "deviceId",
+        "studentName",
+        "college",
+        "projectLiked",
+        "q1WouldUse",
+        "q2TopFeature",
+        "q3OrderingMethod",
+        "q4MealCombos",
+        "q5RecommendScore",
+        "termsAccepted",
+        "submittedAt"
+      ]
+    },
+    "StudentFeedback": {
+      "title": "StudentFeedback",
+      "description": "Feedback written by a verified student voter on the 256-bit secured post-vote page.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "college": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "ideaStance": { "type": "string", "enum": ["I Agree with This Idea", "I Do Not Agree with This Idea"] },
+        "message": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "studentName", "college", "email", "ideaStance", "message", "createdAt", "updatedAt"]
+    },
+    "DeviceVote": {
+      "title": "DeviceVote",
+      "description": "Device fingerprint lock ensuring strictly one vote per device across all accounts.",
+      "type": "object",
+      "properties": {
+        "deviceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "voterUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "votedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["deviceId", "voterUid", "votedAt"]
+    },
+    "RewardClaim": {
+      "title": "RewardClaim",
+      "description": "₹10 per verified vote reward claim sponsored by K. Snehith, capped at the configured vote limit (default 100).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "claimNumber": { "type": "integer" },
+        "claimantName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "payoutMethod": { "type": "string", "enum": ["UPI ID", "UPI QR"] },
+        "upiId": { "type": "string", "maxLength": 120 },
+        "qrImageData": { "type": "string", "maxLength": 700000 },
+        "bankingName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "emailId": { "type": "string", "format": "email", "maxLength": 200 },
+        "college": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "rewardAmount": { "type": "integer" },
+        "paymentStatus": { "type": "string", "enum": ["Pending", "Processing", "Paid", "Issue"] },
+        "transactionRef": { "type": "string", "maxLength": 100 },
+        "mailSent": { "type": "boolean" },
+        "mailSentAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "claimNumber",
+        "claimantName",
+        "payoutMethod",
+        "bankingName",
+        "emailId",
+        "college",
+        "rewardAmount",
+        "paymentStatus",
+        "mailSent",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RewardCounter": {
+      "title": "RewardCounter",
+      "description": "Atomic counter enforcing the reward vote cap (default 100).",
+      "type": "object",
+      "properties": {
+        "claimedCount": { "type": "integer" },
+        "maxClaims": { "type": "integer" },
+        "rewardAmountInr": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["claimedCount", "maxClaims", "rewardAmountInr", "updatedAt"]
+    },
+    "GroupOrder": {
+      "title": "GroupOrder",
+      "description": "Campus group ordering session shared via invitation code.",
+      "type": "object",
+      "properties": {
+        "groupId": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hostUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hostName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "college": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "restaurantId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "restaurantName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "status": { "type": "string", "enum": ["open", "placed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["groupId", "hostUid", "hostName", "college", "restaurantId", "restaurantName", "status", "createdAt", "updatedAt"]
+    },
+    "GroupOrderItem": {
+      "title": "GroupOrderItem",
+      "description": "Individual food item added by a student inside a group order session.",
+      "type": "object",
+      "properties": {
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "addedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "memberName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "menuItemId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "itemName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "unitPrice": { "type": "number" },
+        "quantity": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["itemId", "addedByUid", "memberName", "menuItemId", "itemName", "unitPrice", "quantity", "createdAt"]
+    },
+    "DemoOrder": {
+      "title": "DemoOrder",
+      "description": "Simulated prototype order saved by a signed-in student for live order status tracking.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "restaurantName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "fulfillmentMode": { "type": "string", "enum": ["Campus Pickup", "Campus Delivery"] },
+        "totalAmount": { "type": "number" },
+        "stageIndex": { "type": "integer" },
+        "itemCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "studentUid", "restaurantName", "fulfillmentMode", "totalAmount", "stageIndex", "itemCount", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Private student profile documents." },
+    "/site_config/{docId}": { "schema": { "$ref": "#/entities/SiteConfig" }, "description": "Admin-editable user page copy, slot schedule, and reward config." },
+    "/phase1_summary/{docId}": { "schema": { "$ref": "#/entities/Phase1Summary" }, "description": "Preserved aggregate Phase 1 stats." },
+    "/phase1_votes/{voteId}": { "schema": { "$ref": "#/entities/Phase1Vote" }, "description": "Preserved Phase 1 student voting records." },
+    "/phase2_votes/{uid}": { "schema": { "$ref": "#/entities/Phase2Vote" }, "description": "Phase 2 voting responses keyed by verified student UID." },
+    "/device_votes/{deviceId}": { "schema": { "$ref": "#/entities/DeviceVote" }, "description": "Atomic device lock enforcing one vote per device." },
+    "/student_feedback/{uid}": { "schema": { "$ref": "#/entities/StudentFeedback" }, "description": "Post-vote feedback written on the 256-bit secured receipt page." },
+    "/reward_claims/{uid}": { "schema": { "$ref": "#/entities/RewardClaim" }, "description": "₹10 voting reward claims keyed by verified student UID." },
+    "/reward_meta/{docId}": { "schema": { "$ref": "#/entities/RewardCounter" }, "description": "Atomic reward cap counter." },
+    "/group_orders/{groupId}": { "schema": { "$ref": "#/entities/GroupOrder" }, "description": "Campus group ordering sessions." },
+    "/group_orders/{groupId}/items/{itemId}": { "schema": { "$ref": "#/entities/GroupOrderItem" }, "description": "Line items in group order." },
+    "/demo_orders/{orderId}": { "schema": { "$ref": "#/entities/DemoOrder" }, "description": "Demonstration campus orders." }
+  }
+}
