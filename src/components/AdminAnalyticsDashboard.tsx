@@ -133,6 +133,8 @@ export function AdminAnalyticsDashboard({
   const [loading, setLoading] = useState(false);
   const [actionBanner, setActionBanner] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [adminSignInError, setAdminSignInError] = useState<string | null>(null);
+  const [adminSignInPending, setAdminSignInPending] = useState(false);
 
   // Live Firestore Collections
   const [phase2Votes, setPhase2Votes] = useState<Phase2VoteRecord[]>([]);
@@ -181,6 +183,20 @@ export function AdminAnalyticsDashboard({
   const [phase1Draft, setPhase1Draft] = useState<Phase1Summary>(phase1Summary);
   const [phase1Dirty, setPhase1Dirty] = useState(false);
   const [savingPhase1, setSavingPhase1] = useState(false);
+
+  const handleAdminSignIn = async () => {
+    setAdminSignInError(null);
+    setAdminSignInPending(true);
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      setAdminSignInError(
+        err instanceof Error ? err.message : 'Google sign-in could not be completed.'
+      );
+    } finally {
+      setAdminSignInPending(false);
+    }
+  };
 
   useEffect(() => {
     if (!pageDirty) {
@@ -985,10 +1001,11 @@ export function AdminAnalyticsDashboard({
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <button
                 type="button"
-                onClick={() => signInWithGoogle()}
-                className="px-6 py-3 rounded-xl bg-[#FC8019] hover:bg-[#E86C09] text-white font-semibold text-sm transition-colors cursor-pointer"
+                onClick={handleAdminSignIn}
+                disabled={adminSignInPending}
+                className="px-6 py-3 rounded-xl bg-[#FC8019] hover:bg-[#E86C09] disabled:opacity-60 disabled:cursor-wait text-white font-semibold text-sm transition-colors cursor-pointer"
               >
-                Admin Sign In with Google
+                {adminSignInPending ? 'Signing in…' : 'Admin Sign In with Google'}
               </button>
               <button
                 type="button"
@@ -998,6 +1015,11 @@ export function AdminAnalyticsDashboard({
                 Return to Website
               </button>
             </div>
+            {adminSignInError && (
+              <p role="alert" className="text-sm text-red-700">
+                Google sign-in failed: {adminSignInError}
+              </p>
+            )}
           </div>
         </main>
       </div>
